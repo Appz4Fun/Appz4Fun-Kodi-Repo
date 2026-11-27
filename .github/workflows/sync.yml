@@ -30,7 +30,7 @@ jobs:
   # publishing. Re-enabling it on every scheduled run resets that timer.
   keepalive:
     if: github.event_name == 'schedule'
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, Linux, X64, ubuntu-24.04]
     permissions:
       actions: write
     steps:
@@ -40,7 +40,7 @@ jobs:
         run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/sync.yml/enable"
 
   test:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, ubuntu-latest]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v6
@@ -51,7 +51,7 @@ jobs:
 
   build-deploy:
     needs: test
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, ubuntu-latest]
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
