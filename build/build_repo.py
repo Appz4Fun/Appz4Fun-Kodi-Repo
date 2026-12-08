@@ -46,8 +46,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 #
 # Each directory accepts only the add-on ids listed for it.
 UPLOADED_ADDONS = {
-    "stable": {"service.xbmc4lyfe.speakeasy.lite"},
-    "beta": {"script.appz4fun.megappi", "service.xbmc4lyfe.speakeasy.lite"},
+    "stable": {"service.xbmc4lyfe.speakeasy"},
+    "beta": {"script.appz4fun.megappi", "service.xbmc4lyfe.speakeasy"},
 }
 _UPLOADED_VERSION = {
     "stable": re.compile(r"\d+\.\d+\.\d+"),
