@@ -2,6 +2,7 @@
   "base_url": "https://appz4fun.github.io/Appz4Fun-Kodi-Repo",
   "repositories": [
     "Appz4Fun/Backlot",
-    "Appz4Fun/plugin.program.autocompletion-voice"
+    "Appz4Fun/plugin.program.autocompletion-voice",
+    "Appz4Fun/speakeasy"
   ]
 }

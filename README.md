@@ -35,7 +35,15 @@ python3 -m pytest -q                # run the test suite (needs: pip install -r 
 ## One-time GitHub setup
 
 - **Settings → Pages → Build and deployment → Source: GitHub Actions.**
-- The default `GITHUB_TOKEN` is sufficient for the build (source repos are public).
+- The default `GITHUB_TOKEN` is sufficient for public source repos.
+- A **private** source repo (currently `Appz4Fun/speakeasy`) needs the secret
+  `SOURCES_TOKEN` in this repo: a fine-grained PAT with **Contents: read** on that
+  source repo. Without it the build logs a warning and leaves that add-on out; the
+  rest of the repository still publishes.
+
+> [!NOTE]
+> Listing a private repo here publishes its release zips. Only the zip becomes
+> public, not the source repo.
 
 ## Optional: instant updates from source CI
 
