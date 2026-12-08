@@ -3,6 +3,8 @@
 
 import json
 import os
+from pathlib import Path
+import re
 import sys
 import urllib.error
 
@@ -12,7 +14,7 @@ from kodirepo import github
 from kodirepo.addon_zip import read_addon
 from kodirepo.builder import build_channel
 from kodirepo.landing import render_index
-from kodirepo.select import releases_for_channel, pick_zip_asset
+from kodirepo.select import pick_zip_asset
 
 CHANNELS = ("stable", "beta")
 
@@ -70,7 +72,8 @@ def _resolve(sources, cache_dir, token, list_releases, download):
 
 
 def build(sources, out_root, cache_dir, assets_dir, token,
-          list_releases=github.list_releases, download=github.download_asset_cached):
+          list_releases=github.list_releases, download=github.download_asset_cached,
+          beta_packages=None):
     """Build both channels into out_root and write the landing page."""
     repo_template = open(os.path.join(HERE, "templates", "repository.addon.xml"), encoding="utf-8").read()
     index_template = open(os.path.join(HERE, "templates", "index.html"), encoding="utf-8").read()
@@ -78,6 +81,15 @@ def build(sources, out_root, cache_dir, assets_dir, token,
     base_url = sources["base_url"]
 
     resolved = _resolve(sources, cache_dir, token, list_releases, download)
+    if beta_packages is not None:
+        for archive in sorted(Path(beta_packages).glob("script.appz4fun.megappi-*.zip")):
+            addon_id, version, xml, top = read_addon(archive)
+            if (addon_id != "script.appz4fun.megappi"
+                    or not re.fullmatch(r"\d+\.\d+\.\d+(?:~beta\.\d+)?", version)
+                    or archive.name != f"{addon_id}-{version}.zip"):
+                raise ValueError("Invalid MegaPPI beta package identity")
+            resolved.append({"prerelease": True, "id": addon_id, "version": version,
+                             "zip_path": archive, "addon_xml": xml, "top_dir": top})
     if not resolved:
         raise SystemExit("ERROR: no addons resolved from any source repo; refusing to publish empty repo")
 
@@ -108,6 +120,7 @@ def main():
         cache_dir=os.path.join(root, ".cache", "assets"),
         assets_dir=os.path.join(root, "assets"),
         token=os.environ.get("GITHUB_TOKEN"),
+        beta_packages=os.path.join(root, "beta-packages"),
     )
     print("Built repository into out/")
 
