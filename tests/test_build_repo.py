@@ -1,5 +1,7 @@
 import os
 import sys
+from pathlib import Path
+import xml.etree.ElementTree as ET
 
 BUILD_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "build")
 if BUILD_DIR not in sys.path:
@@ -122,3 +124,26 @@ def test_build_skips_unlistable_repo(tmp_path, capsys):
     assert "WARN Appz4Fun/private-addon: cannot list releases" in capsys.readouterr().out
     stable_catalog = (out / "stable" / "addons.xml").read_text(encoding="utf-8")
     assert 'version="1.0.0"' in stable_catalog
+
+
+def test_uploaded_zip_is_beta_only(tmp_path):
+    packages = tmp_path / "beta-packages"
+    packages.mkdir()
+    archive = make_addon_zip(str(packages), addon_id="script.appz4fun.megappi", version="0.3.11")
+    assets = tmp_path / "assets"
+    assets.mkdir()
+    out = tmp_path / "out"
+
+    build_repo.build(
+        sources={"base_url": "https://example.com", "repositories": []},
+        out_root=str(out), cache_dir=str(tmp_path / "cache"),
+        assets_dir=str(assets), token=None, beta_packages=packages,
+    )
+
+    stable = (out / "stable" / "addons.xml").read_text()
+    beta = (out / "beta" / "addons.xml").read_text()
+    assert "script.appz4fun.megappi" not in stable
+    entry = ET.fromstring(beta).find("addon[@id='script.appz4fun.megappi']")
+    assert entry is not None and entry.get("version") == "0.3.11"
+    deployed = out / "beta" / "script.appz4fun.megappi" / os.path.basename(archive)
+    assert deployed.read_bytes() == Path(archive).read_bytes()
