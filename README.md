@@ -35,15 +35,28 @@ python3 -m pytest -q                # run the test suite (needs: pip install -r 
 ## One-time GitHub setup
 
 - **Settings → Pages → Build and deployment → Source: GitHub Actions.**
-- The default `GITHUB_TOKEN` is sufficient for public source repos.
-- A **private** source repo (currently `Appz4Fun/speakeasy`) needs the secret
-  `SOURCES_TOKEN` in this repo: a fine-grained PAT with **Contents: read** on that
-  source repo. Without it the build logs a warning and leaves that add-on out; the
-  rest of the repository still publishes.
+- The default `GITHUB_TOKEN` is sufficient for the build (source repos are public).
+
+## Add-ons from private repos
+
+This build cannot read a private repo's GitHub Releases, so a private add-on's
+own release workflow commits its finished zip here instead, using a deploy key
+with write access to this repo. The push starts the build.
+
+| Directory | Published to | Add-ons accepted |
+|---|---|---|
+| `stable-packages/` | Stable and Beta | SpeakEasy Lite |
+| `beta-packages/` | Beta only | MegaPPI, SpeakEasy Lite |
+
+A file must be named `<id>-<version>.zip` and match the `addon.xml` inside it.
+Stable versions are `1.2.3`; a Beta version may add a pre-release part, as in
+`1.2.3~beta.1`. Anything else in these directories fails the build. To accept
+another add-on, add its id to `UPLOADED_ADDONS` in
+[`build/build_repo.py`](build/build_repo.py).
 
 > [!NOTE]
-> Listing a private repo here publishes its release zips. Only the zip becomes
-> public, not the source repo.
+> These zips are public the moment they are committed, and they stay in this
+> repo's history. Check a package for private data before it is uploaded.
 
 ## Optional: instant updates from source CI
 

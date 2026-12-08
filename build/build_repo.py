@@ -37,6 +37,43 @@ REPO_ADDONS = {
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
+# Add-ons whose source repo is private cannot be read from GitHub Releases
+# by this public build. Their release workflow commits the finished zip into
+# a package directory here instead:
+#
+#   stable-packages/  final versions, published to Stable and Beta
+#   beta-packages/    published to Beta only
+#
+# Each directory accepts only the add-on ids listed for it.
+UPLOADED_ADDONS = {
+    "stable": {"service.xbmc4lyfe.speakeasy.lite"},
+    "beta": {"script.appz4fun.megappi", "service.xbmc4lyfe.speakeasy.lite"},
+}
+_UPLOADED_VERSION = {
+    "stable": re.compile(r"\d+\.\d+\.\d+"),
+    "beta": re.compile(r"\d+\.\d+\.\d+(?:~(?:alpha|beta|rc)\.\d+)?"),
+}
+
+
+def _uploaded(directory, kind):
+    """Resolve the package zips committed under one upload directory.
+
+    kind is "stable" or "beta". A zip whose add-on id is not allowed there,
+    whose version has the wrong shape, or whose file name is not exactly
+    <id>-<version>.zip stops the build: these files are committed by other
+    repos' workflows, so a surprise is an error, not something to skip.
+    """
+    resolved = []
+    for archive in sorted(Path(directory).glob("*.zip")):
+        addon_id, version, xml, top = read_addon(archive)
+        if (addon_id not in UPLOADED_ADDONS[kind]
+                or not _UPLOADED_VERSION[kind].fullmatch(version)
+                or archive.name != f"{addon_id}-{version}.zip"):
+            raise ValueError(f"Invalid uploaded {kind} package: {archive.name}")
+        resolved.append({"prerelease": kind == "beta", "id": addon_id, "version": version,
+                         "zip_path": archive, "addon_xml": xml, "top_dir": top})
+    return resolved
+
 
 def _resolve(sources, cache_dir, token, list_releases, download):
     """Download each repo's release zips and read authoritative addon metadata."""
@@ -73,7 +110,7 @@ def _resolve(sources, cache_dir, token, list_releases, download):
 
 def build(sources, out_root, cache_dir, assets_dir, token,
           list_releases=github.list_releases, download=github.download_asset_cached,
-          beta_packages=None):
+          beta_packages=None, stable_packages=None):
     """Build both channels into out_root and write the landing page."""
     repo_template = open(os.path.join(HERE, "templates", "repository.addon.xml"), encoding="utf-8").read()
     index_template = open(os.path.join(HERE, "templates", "index.html"), encoding="utf-8").read()
@@ -81,15 +118,10 @@ def build(sources, out_root, cache_dir, assets_dir, token,
     base_url = sources["base_url"]
 
     resolved = _resolve(sources, cache_dir, token, list_releases, download)
+    if stable_packages is not None:
+        resolved.extend(_uploaded(stable_packages, "stable"))
     if beta_packages is not None:
-        for archive in sorted(Path(beta_packages).glob("script.appz4fun.megappi-*.zip")):
-            addon_id, version, xml, top = read_addon(archive)
-            if (addon_id != "script.appz4fun.megappi"
-                    or not re.fullmatch(r"\d+\.\d+\.\d+(?:~beta\.\d+)?", version)
-                    or archive.name != f"{addon_id}-{version}.zip"):
-                raise ValueError("Invalid MegaPPI beta package identity")
-            resolved.append({"prerelease": True, "id": addon_id, "version": version,
-                             "zip_path": archive, "addon_xml": xml, "top_dir": top})
+        resolved.extend(_uploaded(beta_packages, "beta"))
     if not resolved:
         raise SystemExit("ERROR: no addons resolved from any source repo; refusing to publish empty repo")
 
@@ -121,6 +153,7 @@ def main():
         assets_dir=os.path.join(root, "assets"),
         token=os.environ.get("GITHUB_TOKEN"),
         beta_packages=os.path.join(root, "beta-packages"),
+        stable_packages=os.path.join(root, "stable-packages"),
     )
     print("Built repository into out/")
 
