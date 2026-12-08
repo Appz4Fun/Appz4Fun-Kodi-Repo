@@ -147,3 +147,103 @@ def test_uploaded_zip_is_beta_only(tmp_path):
     assert entry is not None and entry.get("version") == "0.3.11"
     deployed = out / "beta" / "script.appz4fun.megappi" / os.path.basename(archive)
     assert deployed.read_bytes() == Path(archive).read_bytes()
+
+
+LITE = "service.xbmc4lyfe.speakeasy.lite"
+
+
+def _build_uploaded(tmp_path, stable=(), beta=()):
+    """Build from uploaded packages only; return (out, stable xml, beta xml)."""
+    dirs = {}
+    for kind, items in (("stable", stable), ("beta", beta)):
+        dirs[kind] = tmp_path / f"{kind}-packages"
+        dirs[kind].mkdir()
+        for addon_id, version in items:
+            make_addon_zip(str(dirs[kind]), addon_id=addon_id, version=version)
+    assets = tmp_path / "assets"
+    assets.mkdir()
+    out = tmp_path / "out"
+    build_repo.build(
+        sources={"base_url": "https://example.com", "repositories": []},
+        out_root=str(out), cache_dir=str(tmp_path / "cache"),
+        assets_dir=str(assets), token=None,
+        beta_packages=dirs["beta"], stable_packages=dirs["stable"],
+    )
+    return (out, (out / "stable" / "addons.xml").read_text(),
+            (out / "beta" / "addons.xml").read_text())
+
+
+def test_uploaded_stable_zip_reaches_both_channels(tmp_path):
+    out, stable, beta = _build_uploaded(tmp_path, stable=[(LITE, "0.1.0")])
+
+    for catalog in (stable, beta):
+        entry = ET.fromstring(catalog).find(f"addon[@id='{LITE}']")
+        assert entry is not None and entry.get("version") == "0.1.0"
+    for channel in ("stable", "beta"):
+        assert (out / channel / LITE / f"{LITE}-0.1.0.zip").is_file()
+
+
+def test_uploaded_prerelease_stays_out_of_stable(tmp_path):
+    out, stable, beta = _build_uploaded(
+        tmp_path, stable=[(LITE, "0.1.0")], beta=[(LITE, "0.2.0~beta.1")])
+
+    assert ET.fromstring(stable).find(f"addon[@id='{LITE}']").get("version") == "0.1.0"
+    assert ET.fromstring(beta).find(f"addon[@id='{LITE}']").get("version") == "0.2.0~beta.1"
+    assert not (out / "stable" / LITE / f"{LITE}-0.2.0~beta.1.zip").exists()
+    assert (out / "beta" / LITE / f"{LITE}-0.1.0.zip").is_file()
+
+
+def test_missing_package_directories_are_fine(tmp_path):
+    archive = make_addon_zip(str(tmp_path), addon_id="plugin.video.sample", version="1.0.0")
+    assets = tmp_path / "assets"
+    assets.mkdir()
+    build_repo.build(
+        sources={"base_url": "https://example.com", "repositories": ["Appz4Fun/sample"]},
+        out_root=str(tmp_path / "out"), cache_dir=str(tmp_path / "cache"),
+        assets_dir=str(assets), token=None,
+        list_releases=lambda repo, token: [
+            {"tag_name": "v1.0.0", "draft": False, "prerelease": False,
+             "assets": [{"id": 1, "name": os.path.basename(archive)}]}],
+        download=lambda asset, cache_dir, token: archive,
+        beta_packages=tmp_path / "no-beta", stable_packages=tmp_path / "no-stable",
+    )
+    assert (tmp_path / "out" / "stable" / "addons.xml").is_file()
+
+
+def _rejected(tmp_path, kind, addon_id, version, rename=None):
+    directory = tmp_path / f"{kind}-packages"
+    directory.mkdir(parents=True)
+    archive = make_addon_zip(str(directory), addon_id=addon_id, version=version)
+    if rename:
+        os.rename(archive, directory / rename)
+    try:
+        build_repo._uploaded(directory, kind)
+    except ValueError as exc:
+        return str(exc)
+    return None
+
+
+def test_megappi_is_not_accepted_as_stable(tmp_path):
+    assert "Invalid uploaded stable package" in _rejected(
+        tmp_path, "stable", "script.appz4fun.megappi", "0.3.11")
+
+
+def test_unlisted_addon_is_rejected(tmp_path):
+    assert "Invalid uploaded beta package" in _rejected(
+        tmp_path, "beta", "plugin.video.sample", "1.0.0")
+
+
+def test_prerelease_version_is_rejected_in_stable(tmp_path):
+    assert "Invalid uploaded stable package" in _rejected(
+        tmp_path, "stable", LITE, "0.2.0~beta.1")
+
+
+def test_odd_version_shapes_are_rejected(tmp_path):
+    for index, version in enumerate(("0.2", "0.2.0-beta.1", "0.2.0~nightly.1", "0.2.0~beta")):
+        assert _rejected(tmp_path / f"case{index}", "beta", LITE, version), version
+
+
+def test_file_name_must_match_the_addon_inside(tmp_path):
+    assert "Invalid uploaded stable package" in _rejected(
+        tmp_path, "stable", LITE, "0.1.0", rename=f"{LITE}-0.1.1.zip")
+
