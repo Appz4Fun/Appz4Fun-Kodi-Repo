@@ -149,7 +149,7 @@ def test_uploaded_zip_is_beta_only(tmp_path):
     assert deployed.read_bytes() == Path(archive).read_bytes()
 
 
-LITE = "service.xbmc4lyfe.speakeasy.lite"
+SPEAKEASY = "service.xbmc4lyfe.speakeasy"
 
 
 def _build_uploaded(tmp_path, stable=(), beta=()):
@@ -174,23 +174,23 @@ def _build_uploaded(tmp_path, stable=(), beta=()):
 
 
 def test_uploaded_stable_zip_reaches_both_channels(tmp_path):
-    out, stable, beta = _build_uploaded(tmp_path, stable=[(LITE, "0.1.0")])
+    out, stable, beta = _build_uploaded(tmp_path, stable=[(SPEAKEASY, "0.1.0")])
 
     for catalog in (stable, beta):
-        entry = ET.fromstring(catalog).find(f"addon[@id='{LITE}']")
+        entry = ET.fromstring(catalog).find(f"addon[@id='{SPEAKEASY}']")
         assert entry is not None and entry.get("version") == "0.1.0"
     for channel in ("stable", "beta"):
-        assert (out / channel / LITE / f"{LITE}-0.1.0.zip").is_file()
+        assert (out / channel / SPEAKEASY / f"{SPEAKEASY}-0.1.0.zip").is_file()
 
 
 def test_uploaded_prerelease_stays_out_of_stable(tmp_path):
     out, stable, beta = _build_uploaded(
-        tmp_path, stable=[(LITE, "0.1.0")], beta=[(LITE, "0.2.0~beta.1")])
+        tmp_path, stable=[(SPEAKEASY, "0.1.0")], beta=[(SPEAKEASY, "0.2.0~beta.1")])
 
-    assert ET.fromstring(stable).find(f"addon[@id='{LITE}']").get("version") == "0.1.0"
-    assert ET.fromstring(beta).find(f"addon[@id='{LITE}']").get("version") == "0.2.0~beta.1"
-    assert not (out / "stable" / LITE / f"{LITE}-0.2.0~beta.1.zip").exists()
-    assert (out / "beta" / LITE / f"{LITE}-0.1.0.zip").is_file()
+    assert ET.fromstring(stable).find(f"addon[@id='{SPEAKEASY}']").get("version") == "0.1.0"
+    assert ET.fromstring(beta).find(f"addon[@id='{SPEAKEASY}']").get("version") == "0.2.0~beta.1"
+    assert not (out / "stable" / SPEAKEASY / f"{SPEAKEASY}-0.2.0~beta.1.zip").exists()
+    assert (out / "beta" / SPEAKEASY / f"{SPEAKEASY}-0.1.0.zip").is_file()
 
 
 def test_missing_package_directories_are_fine(tmp_path):
@@ -235,15 +235,15 @@ def test_unlisted_addon_is_rejected(tmp_path):
 
 def test_prerelease_version_is_rejected_in_stable(tmp_path):
     assert "Invalid uploaded stable package" in _rejected(
-        tmp_path, "stable", LITE, "0.2.0~beta.1")
+        tmp_path, "stable", SPEAKEASY, "0.2.0~beta.1")
 
 
 def test_odd_version_shapes_are_rejected(tmp_path):
     for index, version in enumerate(("0.2", "0.2.0-beta.1", "0.2.0~nightly.1", "0.2.0~beta")):
-        assert _rejected(tmp_path / f"case{index}", "beta", LITE, version), version
+        assert _rejected(tmp_path / f"case{index}", "beta", SPEAKEASY, version), version
 
 
 def test_file_name_must_match_the_addon_inside(tmp_path):
     assert "Invalid uploaded stable package" in _rejected(
-        tmp_path, "stable", LITE, "0.1.0", rename=f"{LITE}-0.1.1.zip")
+        tmp_path, "stable", SPEAKEASY, "0.1.0", rename=f"{SPEAKEASY}-0.1.1.zip")
 
