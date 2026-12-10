@@ -46,7 +46,7 @@ with write access to this repo. The push starts the build.
 | Directory | Published to | Add-ons accepted |
 |---|---|---|
 | `stable-packages/` | Stable and Beta | SpeakEasy |
-| `beta-packages/` | Beta only | MegaPPI, SpeakEasy |
+| `beta-packages/` | Beta only | Kodi Exporter, MegaPPI, SpeakEasy |
 
 A file must be named `<id>-<version>.zip` and match the `addon.xml` inside it.
 Stable versions are `1.2.3`; a Beta version may add a pre-release part, as in
